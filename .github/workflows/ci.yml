@@ -116,13 +116,45 @@ jobs:
         working-directory: frontend
         env:
           E2E_BASE_URL: http://127.0.0.1:8080
+          E2E_REPORT_EXPORT: ${{ runner.temp }}/atlas-demo.json
         run: |
           npm ci --no-audit --no-fund
           npx --no-install playwright install --with-deps chromium
           npm run test:e2e
+      - name: Read the actual browser download with the Python report
+        run: |
+          python3 tools/delivery_report.py "$RUNNER_TEMP/atlas-demo.json" | tee "$RUNNER_TEMP/atlas.txt"
+          grep -F 'EUR 5363.00 spent / 14800.00 planned' "$RUNNER_TEMP/atlas.txt"
       - name: Show service state on failure
         if: failure()
         run: docker compose ps --all
       - name: Remove disposable containers and data
         if: always() && hashFiles('.env') != ''
         run: docker compose down --volumes --remove-orphans
+
+  kubernetes:
+    name: Kubernetes report on kind
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare local output with the Job in a disposable cluster
+        shell: bash
+        run: |
+          set -euo pipefail
+          export KUBECONFIG="$RUNNER_TEMP/meridiano-kind.yaml"
+          trap 'kind delete cluster --name meridiano' EXIT
+          python3 tools/delivery_report.py tools/example.json > "$RUNNER_TEMP/expected.txt"
+          kind create cluster --name meridiano --wait 120s
+          kubectl create namespace sandbox
+          kubectl -n sandbox apply -k tools
+          if ! kubectl -n sandbox wait --for=condition=complete --timeout=150s job/meridiano-report-demo; then
+            kubectl -n sandbox get events --sort-by=.metadata.creationTimestamp
+            kubectl -n sandbox logs job/meridiano-report-demo || true
+            exit 1
+          fi
+          kubectl -n sandbox logs job/meridiano-report-demo | tee "$RUNNER_TEMP/result.txt"
+          diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/result.txt"

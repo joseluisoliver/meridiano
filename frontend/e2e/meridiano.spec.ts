@@ -195,6 +195,7 @@ test('la transferencia descarga y vuelve a importar archivos JSON y CSV reales',
     page.getByRole('button', { name: 'Exportar JSON', exact: true }).click(),
   ]);
   expect(json.suggestedFilename()).toMatch(/\.json$/);
+  if (process.env.E2E_REPORT_EXPORT) await json.saveAs(process.env.E2E_REPORT_EXPORT);
   const jsonText = await downloadText(json);
   const exported = JSON.parse(jsonText);
   expect(JSON.stringify(exported)).toContain('Integrar avisos de reserva');

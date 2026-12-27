@@ -4,6 +4,12 @@
 
 Meridiano es una aplicación de gestión de proyectos en español. Reúne la planificación de épicas, tareas y subtareas, el seguimiento en Kanban y el control de horas, coste y margen por proyecto. La interfaz incluye un Gantt, informes interactivos, historial y un tema claro y oscuro.
 
+## Probar el informe sin instalar la aplicación
+
+Con Python 3.10 o posterior, ejecuta `python3 tools/delivery_report.py tools/example.json`. En el ejemplo, la tarea APP-2 permite iniciar las dos pruebas móviles y afecta a tres tareas en total. El equipo ha consumido 295 € y conserva 705 € de presupuesto.
+
+La [guía del Job de Kubernetes](tools/k8s/README.md) muestra cómo repetir la prueba con datos ficticios. El clúster de pruebas existe solo durante la ejecución de GitHub Actions.
+
 ## Arranque con Docker Compose
 
 Necesitas Docker Engine o Docker Desktop con Compose v2 y una terminal POSIX con OpenSSL. En Windows puedes ejecutar el script desde WSL o Git Bash.

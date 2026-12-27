@@ -1,5 +1,13 @@
 # Verificación de Meridiano
 
+## Pruebas del repositorio público
+
+El [primer ciclo de integración en GitHub Actions](https://github.com/joseluisoliver/meridiano/actions/runs/52110650000) del 27 de diciembre de 2026 compiló las dos imágenes y levantó los cuatro servicios con Docker Compose. Las pruebas sobre PostgreSQL (14), React (5), Python (7) y Chromium (11) pasaron. Esta ejecución comprobó el arranque en contenedores que estaba pendiente en la revisión inicial.
+
+Las siguientes versiones añaden dos comprobaciones. La primera compara los resultados del informe local con los de un Job de Kubernetes en un clúster temporal de kind. La segunda usa el JSON descargado por Chromium para calcular el coste de Atlas Digital con Python. Consulta la [última ejecución de CI](https://github.com/joseluisoliver/meridiano/actions/workflows/ci.yml) para ver el estado de cada prueba.
+
+## Revisión inicial
+
 Verificación realizada el 8 de diciembre de 2026 con PHP 8.4.27, Laravel 12, PostgreSQL 17.12, Redis 8.0.2, Node.js 24.22.3 y Chromium 158. La interfaz compilada se sirvió con Nginx 1.26.3 y PHP-FPM. PostgreSQL y Redis atendieron las operaciones de la aplicación durante las pruebas de navegador.
 
 | Comprobación | Resultado |
@@ -28,9 +36,9 @@ La repetición de las pruebas de navegador reveló una condición de carrera ent
 - [Cronograma y dependencias en modo oscuro](capturas/cronograma-oscuro.png)
 - [Panel de control a 390 px](capturas/resumen-movil.png)
 
-## Límites de la entrega
+## Límites de la revisión inicial
 
-- El entorno de verificación bloqueó los sockets Unix que requiere el daemon de Docker. La ejecución de `docker compose up` con las imágenes queda pendiente en un host con Docker disponible. El proyecto se ejecutó y probó con los procesos reales fuera de los contenedores.
+- El entorno de verificación bloqueó los sockets Unix que requiere el daemon de Docker. La ejecución con Docker se completó el 27 de diciembre en GitHub Actions. El proyecto se ejecutó y probó con los procesos reales fuera de los contenedores.
 - La revisión de navegador se realizó en Chromium. Quedan pendientes las pruebas de carga, la matriz de otros navegadores y el análisis de las imágenes de contenedor.
 - La instalación incluye autenticación local y gestión de cuentas por administrador. El despliegue público requiere configurar TLS, copias de seguridad y monitorización.
 - El intercambio se hace con los formatos de Meridiano. Una copia íntegra de la instancia se obtiene de PostgreSQL. El Gantt presenta el calendario registrado y sus dependencias.

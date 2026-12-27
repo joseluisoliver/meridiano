@@ -20,6 +20,12 @@ flowchart LR
     Api --> Cache["Redis"]
 ```
 
+## Análisis de dependencias con Python
+
+El [informe de entrega](../tools/README.md) lee una exportación JSON y calcula horas, coste y saldo. Solo considera las dependencias explícitas entre actividades. El orden topológico permite contar una única vez cada actividad pendiente que dependa de otra por varios caminos. Si una actividad aún requiere dos pasos, completar uno de ellos reduce el trabajo pendiente pero no la desbloquea.
+
+El [Job de Kubernetes](../tools/k8s/README.md) ejecuta el mismo programa con un conjunto ficticio de cinco tareas. Kustomize empaqueta código y ejemplo en un ConfigMap. No se monta el token de la cuenta de servicio. El Job se limita al informe, sin arrancar la API ni copiar la base de datos. El flujo de CI crea y elimina un clúster de pruebas local en su ejecutor.
+
 ## Modelo de datos
 
 - Un usuario tiene un rol global y un estado activo. La pertenencia a cada proyecto tiene un rol propio.

@@ -14,3 +14,5 @@ python3 -B -m unittest discover -s tools -p 'test_*.py'
 - The ranking includes only open prerequisites that have no unfinished prerequisites of their own. It follows explicit dependencies through unfinished issues, counting each reachable issue once per row. Rows can overlap. A dependency is clear only when its status is `done`.
 
 Use a full v1 export from **Importar y exportar**. CSV lacks the cost data. Keep real exports private because they can include email addresses and rates.
+
+See the [Kubernetes Job example](k8s/README.md) to run this same report on the synthetic data in a disposable pod.

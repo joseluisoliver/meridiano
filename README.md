@@ -22,6 +22,12 @@ python3 tools/delivery_report.py tools/example.json
 
 Use a project’s JSON export to run the same analysis on your own data. Keep exports private because they can contain email addresses and hourly rates.
 
+### Run the same calculation in Kubernetes
+
+The [batch Job](tools/k8s/README.md) runs the report against the same fictitious release. Kustomize packages the script and sample in a ConfigMap. The Job needs no database, account credentials or running web app. Preview its resources locally with `kubectl kustomize tools`.
+
+CI creates a temporary [kind](https://kind.sigs.k8s.io/) cluster on the runner, checks the Job output against the local report, then deletes the cluster.
+
 ## Try the web app
 
 From the repository root, use Docker Compose v2, a POSIX shell and OpenSSL. On Windows, use WSL or Git Bash.
@@ -60,7 +66,7 @@ flowchart TD
 
 ## Verification
 
-[GitHub Actions](https://github.com/joseluisoliver/meridiano/actions) checks the API against a disposable PostgreSQL database, builds the frontend, tests the Python report, and starts the Docker Compose stack for Chromium tests. Each run shows the result for that revision.
+[GitHub Actions](https://github.com/joseluisoliver/meridiano/actions) checks the API against a disposable PostgreSQL database, builds the frontend, tests the Python report, and starts the Docker Compose stack for Chromium tests. Python also reads a JSON file exported from the running app and checks the cost against the demo ledger. Each run shows the result for that revision.
 
 - [Backend tests](backend/tests) cover sessions, roles, project boundaries, metrics and imports.
 - [Frontend tests](frontend/tests) cover date handling, weekly totals and Gantt windows.
