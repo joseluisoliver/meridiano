@@ -1,0 +1,108 @@
+name: meridiano
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    ports:
+      - "${MERIDIANO_BIND:-127.0.0.1}:${MERIDIANO_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [frontend]
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/up"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: deploy/api.Dockerfile
+    environment:
+      APP_NAME: Meridiano
+      APP_LOCALE: es
+      APP_WORK_TIMEZONE: ${APP_WORK_TIMEZONE:-Europe/Madrid}
+      APP_ENV: ${APP_ENV:-local}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_KEY: ${APP_KEY:?Ejecuta scripts/init-dev.sh para generar APP_KEY}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: pgsql
+      DB_HOST: database
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-meridiano}
+      DB_USERNAME: ${DB_USERNAME:-meridiano}
+      DB_PASSWORD: ${DB_PASSWORD:?Genera una contraseña de PostgreSQL}
+      REDIS_CLIENT: predis
+      REDIS_HOST: cache
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Genera una contraseña de Redis}
+      SESSION_DRIVER: redis
+      SESSION_CONNECTION: default
+      SESSION_ENCRYPT: "true"
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
+      SESSION_SAME_SITE: lax
+      CACHE_STORE: redis
+      DEMO_SEED: ${DEMO_SEED:-false}
+    depends_on:
+      database:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    networks: [frontend, data]
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1',9000)?0:1);"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-meridiano}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?Genera una contraseña de administración de PostgreSQL}
+      MERIDIANO_DB_USERNAME: ${DB_USERNAME:-meridiano}
+      MERIDIANO_DB_PASSWORD: ${DB_PASSWORD:?Genera una contraseña de PostgreSQL}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deploy/postgres-init.sh:/docker-entrypoint-initdb.d/10-meridiano.sh:ro
+    networks: [data]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  cache:
+    image: redis:8.0-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Genera una contraseña de Redis}
+    entrypoint: ["/bin/sh", "-ec", "exec docker-entrypoint.sh redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redis_data:/data
+    networks: [data]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q '^PONG$'"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+networks:
+  frontend:
+  data:
+    internal: true
+
+volumes:
+  postgres_data:
+  redis_data:

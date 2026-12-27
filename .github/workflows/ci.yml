@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Only use standard hosted runners while the repository is public.
+jobs:
+  api:
+    name: Laravel and PostgreSQL
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: meridiano_test
+          POSTGRES_USER: meridiano
+          POSTGRES_PASSWORD: local-ci-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U meridiano -d meridiano_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_pgsql, dom, xml, xmlwriter
+          tools: composer:v2
+          coverage: none
+      - name: Install locked PHP dependencies
+        run: |
+          mkdir -p bootstrap/cache storage/framework/{cache/data,sessions,views} storage/logs
+          composer install --prefer-dist --no-interaction --no-progress
+      - name: Run unit and feature tests on a disposable database
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ job.services.postgres.ports[5432] }}
+          DB_DATABASE: meridiano_test
+          DB_USERNAME: meridiano
+          DB_PASSWORD: local-ci-only
+        run: vendor/bin/phpunit --fail-on-skipped
+
+  reports:
+    name: Python delivery report
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s tools -p 'test_*.py'
+      - run: python3 tools/delivery_report.py tools/example.json
+
+  web:
+    name: React build and unit tests
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:unit
+      - run: npm run build
+
+  integration:
+    name: Docker Compose and Chromium
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build and start an isolated demo
+        run: |
+          sh scripts/init-dev.sh --demo
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 180
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8080/up
+      - name: Test the running application in Chromium
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8080
+        run: |
+          npm ci --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Show service state on failure
+        if: failure()
+        run: docker compose ps --all
+      - name: Remove disposable containers and data
+        if: always() && hashFiles('.env') != ''
+        run: docker compose down --volumes --remove-orphans
